@@ -1,37 +1,44 @@
 # bop!
 
-**`bop`** (`BOP! v1.1.7`) is a standalone tandem mass spectrometry CLI combining five top-level commands:
+**`bop`** is a standalone tandem mass spectrometry CLI combining five top-level commands:
 
 - **`annotate`**: Takes a precursor compound (SMILES, 2D/3D `.mol`/`.sdf`, 3D `.xyz`, batch `.smi`/`.txt`/`.tsv`/`.csv`/`.sdf` file, or a licensed closed-world `PubChem` lookup via `--formula` or `--precursor-mz`) together with observed MS/MS fragment `m/z` values, and outputs ranked candidate fragment SMILES structures, elemental formulas, mass errors, and confidence scores.
 - **`predict`**: Generates CID MS/MS spectra across user-specified collision energies (`-e`/`--energy`) from a SMILES string, a list of SMILES, or a `.csv` file with SMILES.
-- **`--depict`** (`-d`, available on both `annotate` and `predict`): Renders tight, vertically elongated **portrait fragmentation trees** to `.svg`, `.png`, `.jpg`/`.jpeg`, `.pdf`, `.html`, `.dot`, or `.mmd` (emitting `<stem>_0001.<ext>`, etc. for batch/isomer sets).
+- **`--depict`** (`-d`, available on licensed `annotate` and `predict`): Renders tight, vertically elongated **portrait fragmentation trees** to `.svg`, `.png`, `.jpg`/`.jpeg`, `.pdf`, `.html`, `.dot`, or `.mmd` (emitting `<stem>_0001.<ext>`, etc. for batch/isomer sets).
 - **`activate`**, **`deactivate`** (alias `reset`), **`status`**: Claims a one-time license token (`<host:port>/<64-hex-secret>`) into `bop.lic`, inspects active licensing status, and removes local license files.
 
 **Copyright & License**: (c) Zamboni Lab, ETH Zurich. See [`LICENSE`](LICENSE).
 
 ---
 
-## Binaries
+## Binaries & Traceability
+
+Checksums and build provenance are recorded by [`scripts/buildinfo.sh`](scripts/buildinfo.sh) in [`SHA256SUMS`](SHA256SUMS) and [`BUILDINFO.json`](BUILDINFO.json):
 
 | File | Platform | Status |
 | :--- | :--- | :--- |
-| `bop.exe` | Windows x86-64 | Self-contained licensed CLI (`v1.1.7`: `annotate`, `predict`, `activate`, `deactivate`, `status`, `--depict`) |
-| `bop` | Linux x86-64 / WSL2 | Self-contained licensed CLI (`v1.1.7`: `annotate`, `predict`, `activate`, `deactivate`, `status`, `--depict`) |
-| `bop-macos-arm` | macOS Apple Silicon | Self-contained licensed CLI (`v1.1.7`: `annotate`, `predict`, `activate`, `deactivate`, `status`, `--depict`) |
+| `bop.exe` | Windows x86-64 | Legacy `v1.1.7` CLI (`2026-11-30`, predates `1.1.8` SHA embedding; rebuild pending) |
+| `bop` | Linux x86-64 / WSL2 | Legacy `v1.1.7` CLI (`2026-11-30`, predates `1.1.8` SHA embedding; rebuild pending) |
+| `bop-macos-arm` | macOS Apple Silicon | Legacy `v1.1.7` CLI (`2026-11-30`, predates `1.1.8` SHA embedding; rebuild pending) |
 
-`bop.exe`, `bop`, and `bop-macos-arm` are single self-contained executables requiring no external data or model files.
+Verify integrity locally with `sha256sum -c SHA256SUMS`. Note that the currently committed binaries were built before the `2026-12-07` public-mode/fallback changes and the `v1.1.8` `bop --version` commit-SHA traceability update in `zamboni-lab/bop`, and must be rebuilt across Linux, Windows, and macOS from a tagged `bop >= 1.1.8` release.
+
+`bop.exe`, `bop`, and `bop-macos-arm` ship with no external model files (`data/cid_prior.bin` is embedded in encrypted form inside the executable); `predict`, online licensing, and metered features require an online license check against `zamboni-licensing`, and `.pdf` depiction requires Python with `matplotlib`, RDKit, and Pillow.
 
 ---
 
 ## Licensing & Execution Modes
 
-Use `bop status` to inspect active license details and live daily quota usage:
+*(Synced with `zamboni-lab/bop` `README.md`; note that the legacy `v1.1.7` binaries currently checked in predate the `2026-12-07` public-anon and trial-fallback updates in source.)*
 
-- **Unlicensed (Public Free Mode, no `bop.lic`)**:
-  - Allows **`annotate` only** for **1 compound at a time** (by SMILES or single-compound `.mol`/`.sdf`/`.xyz` file, default CID mode), with a fixed **60-second delay**.
-  - Fails closed (exit code `77`) on `predict`, batch inputs (`--input`, multi-record `.sdf`), `--formula`, `--precursor-mz`, `.msp.zip`, `.lib3`, and `--msn`.
-- **Licensed (`bop.lic` via `bop activate`)**:
-  - Unlocks `predict` (SMILES, SMILES list, or `.csv` with SMILES), large-scale batch `annotate` and `predict` with no 60-second delay, closed-world `PubChem` isomer retrieval (`annotate --formula`, `annotate --precursor-mz`), NIST ZIP64 `.msp.zip` and `masster`-compatible `SQLite3` `.lib3` spectral library export, `--depict`, and multi-stage `--msn` pipelines according to server-enforced quotas and policy limits.
+Use `bop status` to inspect active license details and live daily quota usage (no `[bop] License:` banner is emitted on `stderr`):
+
+- **Unlicensed / Public Free Mode (no paid `bop.lic`)**:
+  - Auto-enrolls an anonymous public credential with `zamboni-licensing` when online and allows **`annotate` only** for **1 compound at a time** (SMILES or single-compound structure file, CID `full` preset, 3D geometry, `cid-prior=none`, at most `PUBLIC_MAX_ENERGIES = 4` collision energies), with server-tracked pacing and a fixed **60-second wait** before printing results.
+  - Fails closed (exit code `77`) on `predict`, multi-compound batch inputs (`--input`, multi-record `.sdf`), `--formula`, `--precursor-mz`, `.msp`/`.msp.zip`/`.lib3`, `--depict`/`-F svg|png|pdf|ps`, `--msn`, non-`full` `--preset`, stage overrides, `--2d`, and `>4` collision energies.
+- **Licensed (`bop.lic` verified against `zamboni-licensing`)**:
+  - Unlocks `predict` (SMILES, SMILES list, or `.csv` with SMILES), batch `annotate` and `predict` with no 60-second delay, closed-world `PubChem` isomer retrieval (`annotate --formula`, `annotate --precursor-mz`), NIST ZIP64 `.msp.zip` and `masster`-compatible `SQLite3` `.lib3` spectral library export, `--depict`, and multi-stage `--msn` pipelines according to server-defined limits and feature flags (`max_batch_compounds`, `max_isomers_per_query`, `max_energies_per_query`).
+  - On trial-restricted tiers whose grant omits `prior_unseal_key_hex`, `predict --cid-prior default` falls back to physics-only prediction (`cid_prior=none`), prints a one-line notice on `stderr`, and records `cid_prior=none` in exported metadata; explicit `--cid-prior cid-prior` fails closed with exit code `77`.
 
 ---
 
@@ -40,12 +47,12 @@ Use `bop status` to inspect active license details and live daily quota usage:
 ### 1. Public Free `annotate` (1 compound, 60-second delay)
 
 ```powershell
-# Windows (PowerShell / CMD) - Citrulline with included peak list + portrait SVG tree:
-.\bop.exe annotate -c "NC(=O)NCCCC(N)C(=O)O" -f examples\citrulline_fragments.txt -d citrulline.svg
+# Windows (PowerShell / CMD) - Citrulline with included peak list:
+.\bop.exe annotate -c "NC(=O)NCCCC(N)C(=O)O" -f examples\citrulline_fragments.txt
 
 # Linux / WSL2 (Bash):
 chmod +x ./bop
-./bop annotate -c "NC(=O)NCCCC(N)C(=O)O" -m "159.0764, 158.0924, 141.0659, 116.0706, 113.0709, 70.0651" -d citrulline.png
+./bop annotate -c "NC(=O)NCCCC(N)C(=O)O" -m "159.0764, 158.0924, 141.0659, 116.0706, 113.0709, 70.0651"
 ```
 
 ### 2. Activate, Check Status, or Deactivate/Reset a License
